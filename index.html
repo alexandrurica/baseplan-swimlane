@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Swimlane planner</title>
+<title>Projekt CSO Takeda</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-:root{--bg:#f3f5f7;--panel:#fff;--ink:#1c2430;--mute:#66727f;--line:#d9dfe6;--wk:#e9edf1;--hdr:#e7ebf0;--btn:#1c2430;--btnt:#fff;--sh:0 1px 2px rgba(20,30,50,.2);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+:root{--bg:#f3f5f7;--panel:#fff;--ink:#1c2430;--mute:#66727f;--line:#d9dfe6;--wk:#dde2e8;--hdr:#e7ebf0;--btn:#1c2430;--btnt:#fff;--sh:0 1px 2px rgba(20,30,50,.2);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161b;--panel:#1a2027;--ink:#e6eaef;--mute:#98a3ae;--line:#2d3640;--wk:#232b34;--hdr:#202730;--btn:#e6eaef;--btnt:#12161b;--sh:0 1px 2px rgba(0,0,0,.5);color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#12161b;--panel:#1a2027;--ink:#e6eaef;--mute:#98a3ae;--line:#2d3640;--wk:#232b34;--hdr:#202730;--btn:#e6eaef;--btnt:#12161b;--sh:0 1px 2px rgba(0,0,0,.5);color-scheme:dark}
 html,body{height:100%;margin:0}
@@ -18,6 +18,8 @@ button.pri{background:var(--btn);color:var(--btnt);border-color:var(--btn);font-
 button:focus-visible,input:focus-visible,select:focus-visible,.item:focus-visible{outline:2px solid #2f6fed;outline-offset:1px}
 #bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
 .proj{font-size:17px;font-weight:700;width:260px;max-width:100%;border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 8px;margin-right:6px}
+#projsel{max-width:200px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 8px}
+button:disabled{opacity:.4;cursor:default}
 .proj:hover,.proj:focus{border-color:var(--line);background:var(--bg)}
 #bar input[type=date]{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:3px 6px}
 #range,#hint{color:var(--mute);font-size:12px}
@@ -43,7 +45,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.item:focus-visibl
 .lb button{padding:1px 7px;font-size:12px;color:var(--mute)}
 .track{position:relative;flex:none;background-image:linear-gradient(90deg,var(--wk) 1px,transparent 1px);background-size:var(--wkw) 100%;background-position:var(--off) 0}
 .track.over{background-color:rgba(47,111,237,.1)}
-.md{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);pointer-events:none}
+.md{display:none}
 .item{position:absolute;height:26px;border-radius:6px;padding:0 9px;display:flex;align-items:center;font-weight:500;cursor:grab;box-shadow:var(--sh);user-select:none;-webkit-user-select:none;touch-action:none;box-sizing:border-box;overflow:hidden}
 .item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
 .item.drag{z-index:20;cursor:grabbing;opacity:.92;box-shadow:0 8px 20px rgba(0,0,0,.3)}
@@ -84,29 +86,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,.item:focus-visibl
 #sw input{width:28px;height:28px;padding:0;border:0;background:none}
 #ed .acts{display:flex;justify-content:space-between}
 .empty{padding:28px;color:var(--mute)}
+.addrow{position:sticky;left:0;width:max-content;padding:12px 14px}
+.addrow button{border-style:dashed;color:var(--mute)}
 </style>
 </head>
 <body>
 <div id="bar">
+  <label>Project <select id="projsel"></select></label>
   <input id="proj" class="proj" type="text" placeholder="Project name" aria-label="Project name">
+  <button id="newProj">New project</button>
+  <button id="delProj" disabled="">Delete project</button>
   <button class="pri" id="addItem">Add item</button>
   <button class="pri" id="addMs">Add milestone</button>
+  <button class="pri" id="addLane">Add lane</button>
   <button id="pdf" title="Color PDF, Architecture E landscape (48 x 36 in), whole 2-year timeline on one page">Export PDF</button>
-  <button id="addLane">Add lane</button>
+  <button id="expPlan" title="Download the planner as a standalone HTML file with your current plan built in" hidden="">Export HTML</button>
   <label>Start date <input type="date" id="sd"></label>
   <label>Zoom <input type="range" id="zoom" min="1.5" max="10" step="0.5"></label>
   <span id="range"></span>
   <span class="sp"></span>
   <span id="hint">Drag bars to move them between lanes. Drag a bar’s right edge to resize. Double-click a lane to add.</span>
 </div>
-<div id="scroll"><div id="board"></div></div>
-<div id="ed" hidden>
+<div id="scroll"><div id="board" style="--lw: 236px; --gw: 108px;"></div></div>
+<div id="ed" hidden="">
   <input type="text" id="et" placeholder="Item title" aria-label="Item title">
   <div id="sw" role="group" aria-label="Color"></div>
   <div class="f"><label><span id="sL">Start</span><input type="date" id="es"></label><label id="endL">End<input type="date" id="ee"></label></div>
   <label id="laneL">Lane<select id="el"></select></label>
   <div class="acts"><button id="edel">Delete item</button><button class="pri" id="edone">Done</button></div>
 </div>
+<script>window.__PLAN={"cur":"7tjtf9d","projects":[{"ppd":3.5,"lanes":[{"id":"pkjiwtf","name":"Milestones","ms":true},{"id":"i60imuh","name":"Basic Design","subs":[{"id":"1wlw59h","name":"New sublane"}]},{"id":"tu9h206","name":"Detail Design"},{"id":"jmuyf6g","name":"Engineering"},{"id":"ub1wfk2","name":"Launch"}],"items":[{"id":"6uw7ung","lane":"i60imuh","title":"Research","start":"2026-12-03","end":"2026-12-30","color":"#2f6fed","sub":"1wlw59h"},{"id":"avtnrnp","lane":"i60imuh","title":"Roadmap review","start":"2026-11-30","end":"2027-01-06","color":"#8e4ec6","sub":"1wlw59h"},{"id":"cdcz8vy","lane":"tu9h206","title":"Concepts","start":"2027-01-01","end":"2027-02-04","color":"#e93d82"},{"id":"nezqhzp","lane":"tu9h206","title":"Design system","start":"2027-01-22","end":"2027-03-07","color":"#12a594"},{"id":"kh3iarf","lane":"jmuyf6g","title":"Prototype","start":"2026-12-20","end":"2027-02-07","color":"#2f6fed"},{"id":"ju7zr3y","lane":"jmuyf6g","title":"Build v1","start":"2026-10-15","end":"2027-01-12","color":"#46a758"},{"id":"oe1uxdw","lane":"ub1wfk2","title":"Beta","start":"2027-06-12","end":"2027-07-11","color":"#e08a00"},{"id":"wws4mib","lane":"ub1wfk2","title":"Public launch","start":"2027-07-27","end":"2027-08-05","color":"#e5484d"},{"id":"8qb9swp","lane":"jmuyf6g","title":"New item","start":"2026-11-18","end":"2027-01-20","color":"#2f6fed"},{"id":"8512jef","lane":"pkjiwtf","title":"Bau abgenommen","ms":true,"start":"2027-01-12","end":"2027-01-12","color":"#12a594"},{"id":"g3w3r3u","lane":"pkjiwtf","title":"New milestone","ms":true,"start":"2027-05-29","end":"2027-05-29","color":"#e5484d"},{"id":"zkpnao9","lane":"pkjiwtf","title":"New milestone","ms":true,"start":"2027-04-02","end":"2027-04-02","color":"#e08a00"},{"id":"4yjb9mu","lane":"tu9h206","title":"New item","ms":false,"start":"2027-01-20","end":"2027-01-29","color":"#8e4ec6"},{"id":"7djpozd","lane":"tu9h206","title":"New item","ms":false,"start":"2026-09-22","end":"2026-10-05","color":"#e93d82"}],"title":"Projekt CSO Takeda","start":"2026-09-01","id":"7tjtf9d"}]};</script>
 <script>
 const DAY=864e5, LW=236, ROW=26, GAP=6, PAD=10, KEY='swimlane-v1';
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -136,19 +145,47 @@ function seed(){
   const ms=(t,o,c)=>({id:uid(),lane:M.id,ms:true,title:t,start:d2i(S+o),end:d2i(S+o),color:COLORS[c]});
   return {ppd:4,start:todayISO,lanes:[M,...L],items:[ms('Kickoff',2,2),ms('Design freeze',110,2),ms('Go live',270,2),mk(0,'Research',3,28,0),mk(0,'Roadmap review',40,14,4),mk(1,'Concepts',24,35,5),mk(1,'Design system',70,45,1),mk(2,'Prototype',60,50,0),mk(2,'Build v1',120,90,6),mk(3,'Beta',215,30,3),mk(3,'Public launch',260,10,2)]};
 }
-try{const r=JSON.parse(localStorage.getItem(KEY)||'null'); if(r&&Array.isArray(r.lanes)&&Array.isArray(r.items)&&r.lanes.length) st=r;}catch(e){}
-if(!st) st=seed();
-if(!st.lanes.some(l=>l.ms))st.lanes.unshift({id:uid(),name:'Milestones',ms:true});
-st.lanes.sort((a,b)=>(b.ms?1:0)-(a.ms?1:0));
+let db=null;
+try{let r=null;try{r=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}r=r||window.__PLAN||null;
+  if(r&&Array.isArray(r.projects)&&r.projects.length)db=r;
+  else if(r&&Array.isArray(r.lanes)&&Array.isArray(r.items)&&r.lanes.length)db={cur:null,projects:[r]};
+}catch(e){}
+if(!db){st=seed();db={cur:null,projects:[st]}}
 const fixSubs=()=>st.items.forEach(x=>{const l=st.lanes.find(q=>q.id===x.lane);if(x.sub&&!(l&&(l.subs||[]).some(s=>s.id===x.sub)))delete x.sub;if(!x.sub&&l&&!l.ms&&(l.subs||[]).length)x.sub=l.subs[0].id});
-fixSubs();
-st.ppd=+st.ppd||4;
-if(!/^\d{4}-\d{2}-\d{2}$/.test(st.start||''))st.start=todayISO;
-setStart(st.start);
-if(typeof st.title!=='string')st.title='Untitled project';
-$('#proj').value=st.title;
-$('#proj').oninput=e=>{st.title=e.target.value;save()};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+function norm(p){
+  st=p;if(!p.id)p.id=uid();
+  if(!Array.isArray(p.lanes))p.lanes=[];if(!Array.isArray(p.items))p.items=[];
+  if(!p.lanes.some(l=>l.ms))p.lanes.unshift({id:uid(),name:'Milestones',ms:true});
+  p.lanes.sort((a,b)=>(b.ms?1:0)-(a.ms?1:0));
+  fixSubs();
+  p.ppd=+p.ppd||4;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(p.start||''))p.start=todayISO;
+  if(typeof p.title!=='string')p.title='Untitled project';
+  setStart(p.start);cur=null;
+}
+db.projects.forEach(norm);
+{const p0=db.projects.find(p=>p.id===db.cur)||db.projects[0];db.cur=p0.id;norm(p0)}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+function fillProj(){
+  $('#projsel').innerHTML=db.projects.map(p=>`<option value="${p.id}"${p.id===st.id?' selected':''}>${esc(p.title||'Untitled project')}</option>`).join('');
+  $('#delProj').disabled=db.projects.length<2;
+  if(document.activeElement!==$('#proj'))$('#proj').value=st.title;
+}
+function switchTo(p){closeEd();norm(p);db.cur=p.id;save();fillProj();render();const sc=$('#scroll');sc.scrollLeft=0;sc.scrollTop=0}
+$('#projsel').onchange=e=>{const p=db.projects.find(x=>x.id===e.target.value);if(p)switchTo(p)};
+$('#proj').oninput=e=>{st.title=e.target.value;save();fillProj()};
+$('#newProj').onclick=()=>{
+  const p={id:uid(),title:'New project',start:todayISO,ppd:st.ppd,lanes:[{id:uid(),name:'Milestones',ms:true},{id:uid(),name:'Lane 1'}],items:[]};
+  db.projects.push(p);switchTo(p);const i=$('#proj');i.focus();i.select();
+};
+$('#delProj').onclick=e=>{
+  const b=e.currentTarget;if(db.projects.length<2)return;
+  if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Delete this project?';setTimeout(()=>{delete b.dataset.arm;b.textContent='Delete project'},3000);return}
+  delete b.dataset.arm;b.textContent='Delete project';
+  const i=db.projects.indexOf(st);db.projects.splice(i,1);switchTo(db.projects[Math.max(0,i-1)]);
+};
+fillProj();
+
 
 const barInfo=(it,ppd)=>{const a=Math.max(i2d(it.start),S),e=Math.min(i2d(it.end),E-1),x=(a-S)*ppd,w=Math.max(1,e-a+1)*ppd;_cx.font='500 14px "DM Sans",system-ui,sans-serif';const tw=Math.ceil(_cx.measureText(it.title||'Untitled').width)+2,inside=tw+18<=w;return {x,w,tw,inside,ext:inside?x+w:x+w+8+tw}};
 function pack(items,ppd){
@@ -202,8 +239,9 @@ function render(){
     }).join('');
     html+=`<div class="lane${sub?' sub':''}"><div class="lname"><input value="${esc(sub?sub.name:l.name)}" data-lane="${l.id}"${sub?` data-sub="${sub.id}"`:''} aria-label="${sub?'Sublane name':'Lane name'}"><div class="lb"${l.ms?' hidden':''}>${lbtn(l,i,sub)}</div></div><div class="track${l.ms?' msl':''}" data-lane="${l.id}"${sub?` data-sub="${sub.id}"`:''}${l.ms?' data-ms="1"':''} style="width:${W}px;height:${h}px;--wkw:${7*ppd}px;--off:${off}px">${mdh}${ih}</div></div>${sub&&sub===l.subs[l.subs.length-1]?'</div></div>':''}`;
   });
+  html+='<div class="addrow"><button id="addLane2">+ Add lane</button></div>';
   if(tin)html+=`<div class="tline" style="left:${LW+tx}px"></div>`;
-  b.innerHTML=html;
+  b.innerHTML=html;$('#addLane2').onclick=()=>$('#addLane').click();
   $('#zoom').value=ppd;updRange();$('#sd').value=st.start;
 }
 
@@ -363,7 +401,7 @@ function buildPdf(){
   let L=layout(1);
   if(L.total>avail)L=layout(avail/L.total);
   const {sc,fs,IH,GP,PD}=L;
-  const INK=[28,36,48],MUTE=[102,114,127],LINE=[205,212,220],WK=[233,237,241],HDR=[231,235,240],PANEL=[255,255,255];
+  const INK=[28,36,48],MUTE=[102,114,127],LINE=[205,212,220],WK=[221,226,232],HDR=[231,235,240],PANEL=[255,255,255];
   const txt=(t,x,y,size,style,col,opt)=>{doc.setFont('helvetica',style);doc.setFontSize(size);doc.setTextColor(col[0],col[1],col[2]);doc.text(t,x,y,opt)};
   const box=(x,y,w,h,fill)=>{doc.setFillColor(fill[0],fill[1],fill[2]);doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(1);doc.rect(x,y,w,h,'FD')};
   const label=(t,x,y,w,h,size,style,fill)=>{
@@ -411,7 +449,7 @@ function buildPdf(){
     }else label(r.l.name,M,y,LWp,h,26*sc,'bold',r.l.ms?HDR:PANEL);
     doc.setFillColor(...(r.l.ms?[243,245,248]:PANEL));doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(1);doc.rect(X0,y,tlW,h,'FD');
     doc.setDrawColor(WK[0],WK[1],WK[2]);doc.setLineWidth(0.75);wx.forEach(x=>doc.line(x,y,x,y+h));
-    doc.setDrawColor(LINE[0],LINE[1],LINE[2]);doc.setLineWidth(1.2);mx.forEach(x=>doc.line(x,y,x,y+h));
+    
     r.info.forEach(o=>{
       const ty=y+PD+o.row*(IH+GP),c=hexRgb(o.it.color);
       doc.setFont('helvetica','normal');doc.setFontSize(fs);
@@ -440,6 +478,31 @@ $('#pdf').onclick=async()=>{
     if(DL)await DL.save({filename:name,data:doc.output('arraybuffer')});else doc.save(name);
   }catch(e){if(!(e&&e.code==='declined'))say('Export failed');console.error(e)}
 };
+/* export: standalone HTML of the planner with the current plan built in */
+const flash=(b,m)=>{const t=b.dataset.t||b.textContent;b.dataset.t=t;b.textContent=m;setTimeout(()=>b.textContent=t,2500)};
+$('#expPlan').onclick=async e=>{
+  const b=e.currentTarget;
+  try{
+    const src=Array.from(document.scripts).find(x=>!x.src&&x.textContent.includes("KEY='swimlane-v1'"));
+    const sty=Array.from(document.querySelectorAll('style')).find(x=>x.textContent.includes('.tline'));
+    if(!src||!sty)throw new Error('page source not found');
+    const bar=$('#bar').cloneNode(true),scr=$('#scroll').cloneNode(true),ed=$('#ed').cloneNode(true);
+    scr.querySelector('#board').innerHTML='';
+    bar.querySelector('#projsel').innerHTML='';bar.querySelector('#range').textContent='';
+    bar.querySelector('#expPlan').hidden=true;
+    bar.querySelectorAll('button').forEach(x=>{if(x.dataset.t)x.textContent=x.dataset.t});
+    ed.hidden=true;ed.querySelector('#sw').innerHTML='';ed.querySelector('#el').innerHTML='';
+    const plan=JSON.stringify({cur:db.cur,projects:db.projects}).replace(/</g,'\\u003c');
+    const title=(st.title||'Swimlane planner').replace(/[<>&"]/g,'');
+    const html='<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>'+title+'</title>\n<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">\n<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>\n<style>'+sty.textContent+'</style>\n</head>\n<body>\n'+bar.outerHTML+'\n'+scr.outerHTML+'\n'+ed.outerHTML+'\n<script>window.__PLAN='+plan+';<\/script>\n<script>'+src.textContent+'<\/script>\n</body>\n</html>\n';
+    const fn='index.html';
+    if(DL)await DL.save({filename:fn,data:new TextEncoder().encode(html).buffer});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=fn;document.body.appendChild(a);a.click();a.remove()}
+  }catch(err){if(!(err&&err.code==='declined')){flash(b,'Export failed');console.error(err)}}
+};
+/* plan backup buttons only inside Claude, never on a self-hosted website */
+const showBackup=()=>{if(window.claude&&window.claude.use){$('#expPlan').hidden=false}};
+showBackup();window.addEventListener('load',showBackup);setTimeout(showBackup,600);
 render();
 try{document.fonts.ready.then(()=>{if(!drag)render()})}catch(e){}
 </script>
